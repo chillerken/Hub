@@ -19,7 +19,7 @@ test("frontend uses server-validated organization context", () => {
   assert.match(app, /orgLabel/);
 });
 
-test("team UI exposes invitation and membership actions", () => {
+test("multi-company onboarding defers until a company is selected", () => {\n  assert.match(app, /data\\?\\.selection_required/);\n  const claim = fs.readFileSync(path.join(root, "supabase/functions", "claim-sales-onboarding", "index.ts"), "utf8");\n  assert.match(claim, /selection_required:true/);\n});\n\ntest("team UI exposes invitation and membership actions", () => {
   for (const marker of ["teamInviteForm", "create_invite", "acceptTeamInviteIfPresent", "change_member_role", "remove_member", "revoke_invite"]) {
     assert.ok(app.includes(marker), "Missing frontend action: " + marker);
   }
