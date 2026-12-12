@@ -19,7 +19,7 @@ permissions:
 jobs:
   database-and-code:
     name: Isolated database and code checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       postgres:
@@ -71,7 +71,7 @@ jobs:
 
   browser-smoke:
     name: Read-only public browser smoke tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     needs: database-and-code
     steps:
