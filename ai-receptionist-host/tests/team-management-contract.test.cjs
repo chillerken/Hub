@@ -23,6 +23,11 @@ test("team UI exposes invitation and membership actions", () => {
   }
 });
 
+test("existing active members consume invitations idempotently", () => {
+  assert.match(app, /already_member/);
+  assert.match(edge, /accepted_by: user\.id/);
+});
+
 test("invites are token-hashed, email-bound, single-use and time-limited", () => {
   for (const marker of ["token_hash", "invitation_email_mismatch", "invitation_expired", "invitation_closed", "email_confirmation_required"]) {
     assert.ok(edge.includes(marker), "Missing invitation guard: " + marker);
