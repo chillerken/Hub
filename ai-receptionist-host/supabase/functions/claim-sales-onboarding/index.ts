@@ -33,7 +33,7 @@ Deno.serve(async(req:Request)=>{
     const {data:{user},error:uerr}=await userDb.auth.getUser(auth.slice(7));
     if(uerr||!user)return J({error:"unauthorized"},401);
     const resolved=await resolveActiveMembership(db,userDb,user.id);
-    if(!resolved.membership)return J({error:resolved.error},resolved.status);
+    if(!resolved.membership){if(resolved.error==="organization_selection_required")return J({error:resolved.error,selection_required:true},200);return J({error:resolved.error},resolved.status)}
     const mem=resolved.membership;
     if(!["owner","admin"].includes(String(mem.role||"")))return J({error:"forbidden"},403);
 
