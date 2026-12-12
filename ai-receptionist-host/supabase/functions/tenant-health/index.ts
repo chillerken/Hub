@@ -1,3 +1,4 @@
+import { resolveActiveMembership } from "../_shared/resolve-active-membership.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
 
 const cors={
@@ -27,21 +28,26 @@ Deno.serve(async(req:Request)=>{
     const {data:u,error:ue}=await userDb.auth.getUser(token);
     if(ue||!u?.user) return out({error:"Unauthorized"},401);
 
-    const {data:mem,error:me}=await userDb.from("memberships")
-      .select("organization_id,role")
-      .eq("user_id",u.user.id).eq("active",true).single();
-    if(me||!mem) return out({error:"Membership not found"},403);
+    const resolved=await resolveActiveMembership(db,userDb,u.user.id);
+    if(!resolved.membership)return out({error:resolved.error},resolved.status);
+    const mem=resolved.membership;
     if(!["owner","admin"].includes(mem.role)) return out({error:"Owner or admin role required"},403);
     const org=mem.organization_id;
 
-    const [{data:organization},{data:profile},{data:integrations},{count:blocked},{count:failed},{count:pending},{count:handoffs}]=await Promise.all([
-      db.from("organizations").select("id,name,status,plan,subscription_status,trial_ends_at,stripe_customer_id,stripe_subscription_id").eq("id",org).single(),
+    const [{data:organization},{data:profile},{data:integrations},{count:blocked},{count:failed},{count:pending},{count:handoffs},{data:salesAgent},{data:marketingAgent},{count:warmLeads},{count:activeSequences},{count:marketingDrafts},{count:marketingScheduled}]=await Promise.all([
+      db.from("organizations").select("id,name,status,plan,subscription_status,trial_ends_at,stripe_customer_id,stripe_subscription_id,is_internal").eq("id",org).single(),
       db.from("business_profiles").select("business_name,description,services,qualification_questions,notification_email,automation_enabled,widget_enabled,preferred_followup_channel").eq("organization_id",org).single(),
       db.from("tenant_integrations").select("channel,provider,status,last_verified_at,last_error,config,capabilities").eq("organization_id",org).eq("is_default",true),
       db.from("workflow_actions").select("id",{count:"exact",head:true}).eq("organization_id",org).eq("status","blocked"),
       db.from("workflow_actions").select("id",{count:"exact",head:true}).eq("organization_id",org).eq("status","failed"),
       db.from("workflow_actions").select("id",{count:"exact",head:true}).eq("organization_id",org).eq("status","pending"),
-      db.from("handoffs").select("id",{count:"exact",head:true}).eq("organization_id",org).eq("status","open")
+      db.from("handoffs").select("id",{count:"exact",head:true}).eq("organization_id",org).eq("status","open"),
+      db.from("sales_agent_configs").select("active,auto_triage,min_score,last_run_at").eq("organization_id",org).maybeSingle(),
+      db.from("marketing_agent_configs").select("active,auto_drafts,cadence_per_week,last_run_at,channels").eq("organization_id",org).maybeSingle(),
+      db.from("leads").select("id",{count:"exact",head:true}).eq("organization_id",org).gte("score",60).not("status","in","(won,lost)"),
+      db.from("sales_sequences").select("id",{count:"exact",head:true}).eq("organization_id",org).in("status",["active","paused"]),
+      db.from("marketing_campaigns").select("id",{count:"exact",head:true}).eq("organization_id",org).eq("status","draft"),
+      db.from("marketing_campaigns").select("id",{count:"exact",head:true}).eq("organization_id",org).eq("status","scheduled")
     ]);
 
     const by=(channel:string)=>(integrations||[]).find((x:any)=>x.channel===channel);
@@ -98,9 +104,12 @@ Deno.serve(async(req:Request)=>{
     const outboundReady=lifecycle.lead_follow_up;
     const coreReady=profileReady&&ownerNotificationReady&&outboundReady;
     const fullReady=coreReady&&calendarReady&&paymentReady&&lifecycleReady;
-    const billingReady=organization?.plan==="trial"
-      ? new Date(organization?.trial_ends_at||0).getTime()>Date.now()
-      : ["active","trialing"].includes(String(organization?.subscription_status||""));
+    const billingReady=organization?.is_internal===true
+      ? true
+      : organization?.plan==="trial"
+        ? new Date(organization?.trial_ends_at||0).getTime()>Date.now()
+        : ["active","trialing"].includes(String(organization?.subscription_status||""));
+    const saasCheckoutReady=organization?.is_internal===true||Boolean(Deno.env.get("STRIPE_WEBHOOK_SECRET"));
 
     const blockers:any[]=[];
     if(!profileReady) blockers.push({code:"profile_incomplete",area:"profile"});
@@ -114,13 +123,14 @@ Deno.serve(async(req:Request)=>{
     if(!paymentConnected) blockers.push({code:"payment_integration_missing",area:"payment"});
     else if(payment?.config?.stripe_mode!=="live") blockers.push({code:"stripe_test_mode",area:"payment"});
     if(!billingReady) blockers.push({code:"saas_billing_inactive",area:"billing"});
+    if(!saasCheckoutReady) blockers.push({code:"saas_checkout_webhook_missing",area:"billing"});
     if((failed||0)>0) blockers.push({code:"workflow_failed",area:"workflow",count:failed});
     if((blocked||0)>0) blockers.push({code:"workflow_blocked",area:"workflow",count:blocked});
 
     return out({
       ok:true,
       readiness:{
-        status:fullReady&&billingReady&&!(failed||0)?"ready":coreReady&&billingReady?"core_ready":"setup",
+        status:fullReady&&billingReady&&saasCheckoutReady&&!(failed||0)?"ready":coreReady&&billingReady&&saasCheckoutReady?"core_ready":"setup",
         profile:profileReady,
         outbound:outboundReady,
         owner_notification:ownerNotificationReady,
@@ -133,7 +143,14 @@ Deno.serve(async(req:Request)=>{
         lifecycle,
         lifecycle_ready:lifecycleReady,
         saas_billing:billingReady,
-        full:fullReady&&billingReady&&!(failed||0)
+        saas_checkout_ready:saasCheckoutReady,
+        full:fullReady&&billingReady&&saasCheckoutReady&&!(failed||0),
+        agents:{
+          sales_active:salesAgent?.active===true,
+          sales_auto_triage:salesAgent?.auto_triage===true,
+          marketing_active:marketingAgent?.active===true,
+          marketing_auto_drafts:marketingAgent?.auto_drafts===true
+        }
       },
       organization:{
         status:organization?.status,
@@ -155,6 +172,25 @@ Deno.serve(async(req:Request)=>{
         blocked:blocked||0,
         failed:failed||0,
         open_handoffs:handoffs||0
+      },
+      agents:{
+        sales:{
+          active:salesAgent?.active===true,
+          auto_triage:salesAgent?.auto_triage===true,
+          min_score:salesAgent?.min_score??null,
+          last_run_at:salesAgent?.last_run_at||null,
+          warm_leads:warmLeads||0,
+          active_sequences:activeSequences||0
+        },
+        marketing:{
+          active:marketingAgent?.active===true,
+          auto_drafts:marketingAgent?.auto_drafts===true,
+          cadence_per_week:marketingAgent?.cadence_per_week??null,
+          channels:Array.isArray(marketingAgent?.channels)?marketingAgent.channels:[],
+          last_run_at:marketingAgent?.last_run_at||null,
+          drafts:marketingDrafts||0,
+          scheduled:marketingScheduled||0
+        }
       },
       blockers
     });
