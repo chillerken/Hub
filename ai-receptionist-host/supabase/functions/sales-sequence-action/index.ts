@@ -1,3 +1,4 @@
+import { resolveActiveMembership } from "../_shared/resolve-active-membership.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
 
@@ -21,8 +22,9 @@ Deno.serve(async(req:Request)=>{
     const admin=createClient(url,sec,{auth:{persistSession:false}});
     const {data:{user},error:ue}=await uc.auth.getUser(auth.slice(7));
     if(ue||!user)return J({error:"unauthorized"},401);
-    const {data:mem}=await uc.from("memberships").select("organization_id,role").eq("user_id",user.id).eq("active",true).single();
-    if(!mem)return J({error:"forbidden"},403);
+    const resolved=await resolveActiveMembership(admin,uc,user.id);
+    if(!resolved.membership)return J({error:resolved.error},resolved.status);
+    const mem=resolved.membership;
 
     const {data:org}=await admin.from("organizations")
       .select("plan,subscription_status,trial_ends_at,is_internal")
