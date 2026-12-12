@@ -60,7 +60,19 @@ Deno.serve(async (req: Request) => {
       const { data: existing, error: existingError } = await admin.from("memberships")
         .select("id,active,role").eq("organization_id", invite.organization_id).eq("user_id", user.id).maybeSingle();
       if (existingError) throw existingError;
-      if (existing?.active) return json({ error: "already_a_member", role: existing.role }, 409);
+      if (existing?.active) {
+        const acceptedAt = new Date().toISOString();
+        const { error: acceptedError } = await admin.from("team_invitations")
+          .update({ status: "accepted", accepted_at: acceptedAt, accepted_by: user.id, updated_at: acceptedAt })
+          .eq("id", invite.id).eq("status", "pending");
+        if (acceptedError) throw acceptedError;
+        const { data: context } = await admin.from("user_org_context").select("user_id").eq("user_id", user.id).maybeSingle();
+        if (!context) {
+          const { error: contextError } = await admin.from("user_org_context").insert({ user_id: user.id, organization_id: invite.organization_id });
+          if (contextError) throw contextError;
+        }
+        return json({ ok: true, already_member: true, membership: { id: existing.id, role: existing.role } });
+      }
 
       const now = new Date().toISOString();
       const membershipWrite = existing
