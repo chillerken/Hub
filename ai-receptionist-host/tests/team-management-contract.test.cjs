@@ -11,6 +11,7 @@ const migration = fs.readFileSync(path.join(root, "supabase/migrations/202611211
 test("frontend uses server-validated organization context", () => {
   assert.match(app, /list_organizations/);
   assert.match(app, /set_active_organization/);
+  assert.match(app, /has_active_context/);
   assert.match(app, /orgSwitcherDesktop/);
   assert.match(app, /orgSwitcherMobile/);
   assert.match(app, /orgNameCounts/);
