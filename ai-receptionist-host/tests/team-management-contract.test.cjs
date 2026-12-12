@@ -13,6 +13,8 @@ test("frontend uses server-validated organization context", () => {
   assert.match(app, /set_active_organization/);
   assert.match(app, /orgSwitcherDesktop/);
   assert.match(app, /orgSwitcherMobile/);
+  assert.match(app, /orgNameCounts/);
+  assert.match(app, /orgLabel/);
 });
 
 test("team UI exposes invitation and membership actions", () => {
