@@ -63,7 +63,22 @@ jobs:
       - name: Verify constraints, RLS and grants
         run: psql -v ON_ERROR_STOP=1 -f ai-receptionist-host/tests/team-management-assertions.sql
       - name: Check Edge Function types
-        run: deno check ai-receptionist-host/supabase/functions/team-management/index.ts
+        run: |
+          deno check ai-receptionist-host/supabase/functions/_shared/resolve-active-membership.ts
+          deno check ai-receptionist-host/supabase/functions/team-management/index.ts
+          deno check ai-receptionist-host/supabase/functions/lead-agent-action/index.ts
+          deno check ai-receptionist-host/supabase/functions/onboarding-quickstart/index.ts
+          deno check ai-receptionist-host/supabase/functions/billing-readiness/index.ts
+          deno check ai-receptionist-host/supabase/functions/tenant-health/index.ts
+          deno check ai-receptionist-host/supabase/functions/marketing-plan-action/index.ts
+          deno check ai-receptionist-host/supabase/functions/review-agent-action/index.ts
+          deno check ai-receptionist-host/supabase/functions/sales-conversion-draft/index.ts
+          deno check ai-receptionist-host/supabase/functions/claim-sales-onboarding/index.ts
+          deno check ai-receptionist-host/supabase/functions/lead-outcome-action/index.ts
+          deno check ai-receptionist-host/supabase/functions/sales-batch-action/index.ts
+          deno check ai-receptionist-host/supabase/functions/sales-sequence-action/index.ts
+      - name: Test active organization resolver
+        run: deno test ai-receptionist-host/supabase/functions/_shared/resolve-active-membership.test.ts
       - name: Check frontend JavaScript syntax
         run: node --check ai-receptionist-host/app.js
       - name: Run team management contract tests
