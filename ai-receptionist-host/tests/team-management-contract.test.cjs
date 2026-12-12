@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, "..");
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const edge = fs.readFileSync(path.join(root, "supabase/functions/team-management/index.ts"), "utf8");
 const migration = fs.readFileSync(path.join(root, "supabase/migrations/20261121112000_multi_company_context_and_team_invites.sql"), "utf8");
+const multiTenantFunctions = ["lead-agent-action","onboarding-quickstart","billing-readiness","tenant-health","marketing-plan-action","review-agent-action","sales-conversion-draft","claim-sales-onboarding","lead-outcome-action","sales-batch-action","sales-sequence-action"];
 
 test("frontend uses server-validated organization context", () => {
   assert.match(app, /list_organizations/);
@@ -39,6 +40,14 @@ test("invites are token-hashed, email-bound, single-use and time-limited", () =>
 test("team permissions protect owners and admin operations", () => {
   for (const marker of ["only_owner_can_invite_admin", "only_owner_can_manage_admins", "owner_role_is_protected", "owner_cannot_be_removed", "cannot_remove_self", "invitation_rate_limit"]) {
     assert.ok(edge.includes(marker), "Missing permission guard: " + marker);
+  }
+});
+
+
+test("tenant-facing Edge Functions resolve the active organization context", () => {
+  for (const name of multiTenantFunctions) {
+    const source = fs.readFileSync(path.join(root, "supabase/functions", name, "index.ts"), "utf8");
+    assert.match(source, /resolveActiveMembership/, "Missing active-company resolver in " + name);
   }
 });
 
