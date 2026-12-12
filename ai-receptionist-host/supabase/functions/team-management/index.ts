@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
         .select("organization_id,role,active,created_at").eq("user_id", user.id).eq("active", true);
       if (error) throw error;
       const ids = (memberships || []).map((m: any) => m.organization_id);
-      if (!ids.length) return json({ organizations: [], active_organization_id: null });
+      if (!ids.length) return json({ organizations: [], active_organization_id: null, has_active_context: false });
       const [{ data: organizations, error: orgError }, { data: context, error: contextError }] = await Promise.all([
         admin.from("organizations").select("id,name,status,plan,subscription_status,trial_ends_at,is_internal").in("id", ids),
         admin.from("user_org_context").select("organization_id").eq("user_id", user.id).maybeSingle()
@@ -112,8 +112,9 @@ Deno.serve(async (req: Request) => {
       if (orgError) throw orgError;
       if (contextError) throw contextError;
       const contextOrgId = context?.organization_id ?? null;
-      const activeId = contextOrgId && ids.includes(contextOrgId) ? contextOrgId : (ids.length === 1 ? ids[0] : null);
-      return json({ organizations: (organizations || []).map((o: any) => ({ ...o, membership: memberships!.find((m: any) => m.organization_id === o.id) })), active_organization_id: activeId, selection_required: ids.length > 1 && !activeId });
+      const hasActiveContext = Boolean(contextOrgId && ids.includes(contextOrgId));
+      const activeId = hasActiveContext ? contextOrgId : (ids.length === 1 ? ids[0] : null);
+      return json({ organizations: (organizations || []).map((o: any) => ({ ...o, membership: memberships!.find((m: any) => m.organization_id === o.id) })), active_organization_id: activeId, has_active_context: hasActiveContext, selection_required: ids.length > 1 && !activeId });
     }
 
     if (action === "set_active_organization") {
