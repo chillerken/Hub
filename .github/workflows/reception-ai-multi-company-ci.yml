@@ -6,7 +6,7 @@ on:
     paths:
       - "ai-receptionist-host/app.js"
       - "ai-receptionist-host/style.css"
-      - "ai-receptionist-host/supabase/functions/team-management/**"
+      - "ai-receptionist-host/supabase/functions/**"
       - "ai-receptionist-host/supabase/migrations/20261121112000_multi_company_context_and_team_invites.sql"
       - "ai-receptionist-host/tests/**"
       - "ai-receptionist-host/playwright.config.cjs"
