@@ -6,6 +6,7 @@ import {runInNewContext} from 'node:vm';
 import {webcrypto} from 'node:crypto';
 import ts from 'typescript';
 import * as intent from '../ai-receptionist-host/supabase/functions/public-reception-chat/intent.js';
+import * as outputGuard from '../ai-receptionist-host/supabase/functions/_shared/output-guard.ts';
 
 class Query {
  constructor(db,name){this.db=db;this.name=name;this.filters=[];this.mode='select';this.cap=Infinity;}
@@ -55,6 +56,7 @@ function fixture(status='confirmed',options={}){
   require(name){
    if(name.startsWith('https://esm.sh/'))return {createClient(){return {from(n){return new Query(db,n);},async rpc(name){assert.equal(name,'consume_ai_daily_quota');return {data:true,error:null};}};}};
    if(name==='./intent.js')return intent;
+   if(name==='../_shared/output-guard.ts')return outputGuard;
    throw Error('Unmocked import: '+name);
   }
  },{timeout:2000});
