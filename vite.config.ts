@@ -7,9 +7,8 @@ export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
   return {
     plugins: [react(), tailwindcss()],
-    define: {
-      'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-    },
+    // Geen API-sleutels in de clientbundle: AI-aanroepen horen server-side
+    // (Supabase Edge Functions / Cloudflare Worker) met secrets te gebeuren.
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

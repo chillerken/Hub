@@ -34,7 +34,6 @@ import {
   Tablet
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { GoogleGenAI, GenerateContentResponse, Modality } from "@google/genai";
 import ReactMarkdown from 'react-markdown';
 import JSZip from 'jszip';
 import { clsx, type ClassValue } from 'clsx';
@@ -135,26 +134,11 @@ export default function App() {
 
   // --- AI Logic ---
 
-  const getAI = () => new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-  const callGemini = async (prompt: string, image?: string) => {
-    setIsLoading(true);
-    try {
-      const ai = getAI();
-      const model = ai.models.generateContent({
-        model: aiModel,
-        contents: image 
-          ? { parts: [{ text: prompt }, { inlineData: { mimeType: "image/jpeg", data: image.split(',')[1] } }] }
-          : prompt,
-      });
-      const response = await model;
-      return response.text;
-    } catch (error) {
-      console.error("Gemini Error:", error);
-      return "Error: Failed to connect to AI. Please check your API key and connection.";
-    } finally {
-      setIsLoading(false);
-    }
+  // AI-aanroepen gebeuren niet meer client-side: een API-sleutel in de
+  // browserbundle is publiek. Deze functies vereisen een server-side
+  // endpoint (Supabase Edge Function / Cloudflare Worker) met secrets.
+  const callGemini = async (_prompt: string, _image?: string) => {
+    return "Error: AI is uitgeschakeld in de browser. Gebruik het server-side endpoint; er staat geen API-sleutel meer in de client.";
   };
 
   const handleChat = async () => {
@@ -199,43 +183,7 @@ export default function App() {
   };
 
   const handleVideoGeneration = async () => {
-    if (!videoPrompt) return;
-    setIsLoading(true);
-    try {
-      const ai = getAI();
-      let operation = await ai.models.generateVideos({
-        model: 'veo-3.1-fast-generate-preview',
-        prompt: videoPrompt,
-        image: uploadedImage ? {
-          imageBytes: uploadedImage.split(',')[1],
-          mimeType: 'image/jpeg'
-        } : undefined,
-        config: {
-          numberOfVideos: 1,
-          resolution: '720p',
-          aspectRatio: '16:9'
-        }
-      });
-
-      while (!operation.done) {
-        await new Promise(resolve => setTimeout(resolve, 5000));
-        operation = await ai.operations.getVideosOperation({ operation });
-      }
-
-      const downloadLink = operation.response?.generatedVideos?.[0]?.video?.uri;
-      if (downloadLink) {
-        const response = await fetch(downloadLink, {
-          method: 'GET',
-          headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY! },
-        });
-        const blob = await response.blob();
-        setGeneratedVideoUrl(URL.createObjectURL(blob));
-      }
-    } catch (error) {
-      console.error("Video Generation Error:", error);
-    } finally {
-      setIsLoading(false);
-    }
+    console.error("Video generation disabled client-side: no API key in browser bundle.");
   };
 
   const handleZipExport = async (type: 'website' | 'app') => {

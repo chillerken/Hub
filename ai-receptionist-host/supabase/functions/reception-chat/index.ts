@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { corsHeaders } from "jsr:@supabase/supabase-js@2.95.0/cors";
+import { ANTI_INJECTION_RULE, OUTPUT_GUARD_FALLBACK, checkAssistantReply } from "../_shared/output-guard.ts";
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,"Content-Type":"application/json"}});
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS") return new Response("ok",{headers:corsHeaders});
@@ -32,6 +33,7 @@ Deno.serve(async(req:Request)=>{
   const apiKey=Deno.env.get("GEMINI_API_KEY");
   if(apiKey){
     const instructions=[
+      ANTI_INJECTION_RULE,
       "Je bent "+(profile?.receptionist_name||"Ava")+", de AI-receptionist van "+(profile?.business_name||"dit bedrijf")+".",
       "Antwoord natuurlijk, vriendelijk, compact en professioneel in de taal van de klant.",
       "Gebruik uitsluitend bedrijfsinformatie die hieronder staat. Verzin geen prijzen, openingsuren, beschikbaarheid, beleid of diensten.",
@@ -50,6 +52,10 @@ Deno.serve(async(req:Request)=>{
       if(ai.ok){const j=await ai.json();reply=String(j?.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||"").join("")||"").trim();console.log("AI_PROVIDER gemini success"); if(reply.length<25) reply="";}
       else console.error("Gemini",ai.status,await ai.text());
     }catch(e){console.error("Gemini request",e)}
+  }
+  if(reply&&!wantsHuman&&!wantsAppointment){
+    const guard=checkAssistantReply(reply,{allowedAmounts:[],knownContact:{email:body.email,phone:body.phone}});
+    if(!guard.ok){console.error("OUTPUT_GUARD blocked",guard.reasons);reply=OUTPUT_GUARD_FALLBACK;}
   }
   if(wantsHuman) reply="Natuurlijk. Ik geef dit door aan een medewerker van "+(profile?.business_name||"het bedrijf")+" voor persoonlijke opvolging. Laat eventueel uw telefoonnummer achter zodat we u kunnen bereiken.";
   else if(wantsAppointment) reply="Graag. Ik kan hier geen live beschikbaarheid bevestigen. Welke dag of periode past voor u het best? Een medewerker bevestigt daarna de afspraak.";
