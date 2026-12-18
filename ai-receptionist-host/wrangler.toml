@@ -1,3 +1,8 @@
 name = "mijn-ai-business"
 pages_build_output_dir = "."
 compatibility_date = "2026-10-05"
+
+# Preview builds (wrangler preview) require this block; without it every
+# PR check for this Worker fails. This does not enable any route:
+# the workers.dev route for mijn-ai-business stays disabled.
+[previews]
