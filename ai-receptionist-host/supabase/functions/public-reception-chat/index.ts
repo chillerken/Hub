@@ -1,7 +1,7 @@
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.95.0";
 
 import { isAppointmentRequest } from "./intent.js";
-import { ANTI_INJECTION_RULE, OUTPUT_GUARD_FALLBACK, checkAssistantReply } from "../_shared/output-guard.ts";
+import { ANTI_INJECTION_RULE, OUTPUT_GUARD_FALLBACK, checkAssistantReply, extractAllowedAmounts } from "../_shared/output-guard.ts";
 const cors={
   "Access-Control-Allow-Origin":"*",
   "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-supabase-api-version",
@@ -379,7 +379,7 @@ Deno.serve(async req=>{
 
     let aiStatus=human||urgent||appointment?"workflow":reply?"generated":"unavailable";
     if(aiStatus==="generated"){
-      const guard=checkAssistantReply(reply,{allowedAmounts:[],knownContact:{email:effectiveEmail,phone:effectivePhone}});
+      const guard=checkAssistantReply(reply,{allowedAmounts:extractAllowedAmounts(p),knownContact:{email:effectiveEmail,phone:effectivePhone}});
       if(!guard.ok){
         console.error("OUTPUT_GUARD blocked",guard.reasons);
         reply=OUTPUT_GUARD_FALLBACK;

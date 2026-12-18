@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { corsHeaders } from "jsr:@supabase/supabase-js@2.95.0/cors";
-import { ANTI_INJECTION_RULE, OUTPUT_GUARD_FALLBACK, checkAssistantReply } from "../_shared/output-guard.ts";
+import { ANTI_INJECTION_RULE, OUTPUT_GUARD_FALLBACK, checkAssistantReply, extractAllowedAmounts } from "../_shared/output-guard.ts";
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,"Content-Type":"application/json"}});
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS") return new Response("ok",{headers:corsHeaders});
@@ -54,7 +54,7 @@ Deno.serve(async(req:Request)=>{
     }catch(e){console.error("Gemini request",e)}
   }
   if(reply&&!wantsHuman&&!wantsAppointment){
-    const guard=checkAssistantReply(reply,{allowedAmounts:[],knownContact:{email:body.email,phone:body.phone}});
+    const guard=checkAssistantReply(reply,{allowedAmounts:extractAllowedAmounts(profile),knownContact:{email:body.email,phone:body.phone}});
     if(!guard.ok){console.error("OUTPUT_GUARD blocked",guard.reasons);reply=OUTPUT_GUARD_FALLBACK;}
   }
   if(wantsHuman) reply="Natuurlijk. Ik geef dit door aan een medewerker van "+(profile?.business_name||"het bedrijf")+" voor persoonlijke opvolging. Laat eventueel uw telefoonnummer achter zodat we u kunnen bereiken.";

@@ -1,4 +1,4 @@
-import { checkAssistantReply } from "./output-guard.ts";
+import { checkAssistantReply, extractAllowedAmounts } from "./output-guard.ts";
 
 function assert(cond: boolean, msg: string) { if (!cond) throw new Error(msg); }
 
@@ -31,4 +31,12 @@ Deno.test("instructie-lekkage wordt geblokkeerd", () => {
 Deno.test("normaal antwoord zonder bedragen is ok", () => {
   const r = checkAssistantReply("Wij werken op afspraak. Waarmee kan ik u helpen?", { allowedAmounts: [] });
   assert(r.ok, "verwacht ok");
+});
+
+Deno.test("bedrag uit profiel passeert, verzonnen blokkeert, leeg blokkeert", () => {
+  const allowed = extractAllowedAmounts({ description: "Vanaf €79.", services: [{ name: "Detailing", price: 199 }] });
+  assert(checkAssistantReply("Dat kost €79.", { allowedAmounts: allowed }).ok, "legitiem bedrag");
+  assert(checkAssistantReply("Dat kost €199.", { allowedAmounts: allowed }).ok, "gestructureerde prijs");
+  assert(!checkAssistantReply("Dat kost €39.", { allowedAmounts: allowed }).ok, "verzonnen bedrag");
+  assert(!checkAssistantReply("Dat kost €79.", { allowedAmounts: extractAllowedAmounts(null) }).ok, "lege bron fail-closed");
 });
