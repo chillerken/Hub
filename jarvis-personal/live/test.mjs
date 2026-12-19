@@ -115,7 +115,7 @@ function post(messages,token='user-owner-jwt'){return {method:'POST',headers:{'C
 const health=await run('/api/health');
 assert.equal(health.status,200);
 const h=await health.json();
-assert.equal(h.version,'1.6.3-omega-merge');assert.equal(h.aiConfigured,true);assert.equal(h.auth,'reception-ai-login');
+assert.equal(h.version,'1.7.0-omega-merge');assert.equal(h.aiConfigured,true);assert.equal(h.auth,'reception-ai-login');
 assert.equal((await run('/api/chat')).status,405);
 assert.equal((await run('/api/chat',{method:'POST',body:'{}'})).status,401);
 assert.equal((await run('/api/chat',post([{role:'user',content:'Dag JARVIS'}],'wrong-jwt'))).status,401);
@@ -138,7 +138,7 @@ assert.ok(html.includes('AI niet aangemeld'));
 assert.ok(html.includes('AI getest en actief'));
 assert.ok(html.includes('requestAI(messages,context)'));
 assert.ok(!html.includes('● Lokaal'));
-assert.ok(html.includes('PERSONAL AI SYSTEM · V1.6.3 OMEGA-MERGE · GOD MODE'));
+assert.ok(html.includes('PERSONAL AI SYSTEM · V1.7.0 OMEGA-MERGE · GOD MODE'));
 assert.ok(html.includes('id="lwCrmComms"'));
 assert.ok(html.includes('id="lwWhatsapp"'));
 assert.ok(html.includes('id="lwEmails"'));
@@ -167,7 +167,7 @@ assert.ok(!html.includes('id="saveKey"'));
 assert.ok(!html.includes('Persoonlijke AI-toegangscode'));
 for(const [,js] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Script(js,{filename:'jarvis-inline.js'});
 assert.ok(page.headers.get('Content-Security-Policy').includes('ndecxbsrxspkuxjsbndq.supabase.co'));
-for(const [path,substring] of [['/manifest.webmanifest','JARVIS OMEGA'],['/sw.js','jarvis-personal-v163b-omega'],['/icon.svg','<svg']]){
+for(const [path,substring] of [['/manifest.webmanifest','JARVIS OMEGA'],['/sw.js','jarvis-personal-v170-omega'],['/icon.svg','<svg']]){
   const r=await run(path);assert.equal(r.status,200);assert.ok((await r.text()).includes(substring));
 }
 // Both dates must read the right tenant and not hallucinate appointments.
@@ -249,4 +249,22 @@ assert.equal(invalid.status,503);
 assert.equal((await invalid.json()).code,'DUAL_SOURCE_READ_FAILED');
 missionMode='ok';
 assert.equal((await run('/missing')).status,404);
-console.log('JARVIS v1.6.3 omega-merge smoke tests OK: JWT auth, admin membership, denied access, AI response, invalid inputs, front-end JS syntax, PWA routes.');
+
+// Fase 1 dagbriefing: read-only, eerlijke bronstatus, geserveerde vorm.
+assert.ok(html.includes('data-tab="briefing"'));
+assert.ok(html.includes('id="briefing"'));
+assert.ok(html.includes('id="briefRun"'));
+assert.ok(html.includes('Google Agenda: niet gekoppeld'));
+assert.ok(html.includes('Gmail: niet gekoppeld'));
+assert.ok(html.includes('jarvis_agent_tasks?select=id,title,kind,status,scheduled_at,created_at'));
+assert.ok(html.includes('WhatsApp-registraties (iZap-sync)'));
+assert.ok(html.includes('Laatst bijgewerkt:'));
+const briefFull=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(js=>js.includes('JarvisBriefing=Object.freeze'));
+const briefScript=briefFull.slice(briefFull.lastIndexOf('(()=>{',briefFull.indexOf('const REC=')));
+assert.ok(briefScript,'briefing script in served page');
+new Script(briefScript,{filename:'jarvis-briefing.js'});
+assert.ok(briefScript.includes("method:'GET'"),'briefing reads with GET');
+assert.ok(!/method:'(POST|PATCH|PUT|DELETE)'/.test(briefScript),'briefing never writes');
+assert.ok(!briefScript.includes('/api/chat'),'briefing does not call AI chat');
+
+console.log('JARVIS v1.7.0 omega-merge smoke tests OK: JWT auth, admin membership, denied access, AI response, invalid inputs, front-end JS syntax, PWA routes.');
