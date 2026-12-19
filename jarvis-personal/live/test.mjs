@@ -115,7 +115,7 @@ function post(messages,token='user-owner-jwt'){return {method:'POST',headers:{'C
 const health=await run('/api/health');
 assert.equal(health.status,200);
 const h=await health.json();
-assert.equal(h.version,'1.7.0-omega-merge');assert.equal(h.aiConfigured,true);assert.equal(h.auth,'reception-ai-login');
+assert.equal(h.version,'1.8.0-omega-merge');assert.equal(h.aiConfigured,true);assert.equal(h.auth,'reception-ai-login');
 assert.equal((await run('/api/chat')).status,405);
 assert.equal((await run('/api/chat',{method:'POST',body:'{}'})).status,401);
 assert.equal((await run('/api/chat',post([{role:'user',content:'Dag JARVIS'}],'wrong-jwt'))).status,401);
@@ -138,7 +138,7 @@ assert.ok(html.includes('AI niet aangemeld'));
 assert.ok(html.includes('AI getest en actief'));
 assert.ok(html.includes('requestAI(messages,context)'));
 assert.ok(!html.includes('● Lokaal'));
-assert.ok(html.includes('PERSONAL AI SYSTEM · V1.7.0 OMEGA-MERGE · GOD MODE'));
+assert.ok(html.includes('PERSONAL AI SYSTEM · V1.8.0 OMEGA-MERGE · GOD MODE'));
 assert.ok(html.includes('id="lwCrmComms"'));
 assert.ok(html.includes('id="lwWhatsapp"'));
 assert.ok(html.includes('id="lwEmails"'));
@@ -167,7 +167,7 @@ assert.ok(!html.includes('id="saveKey"'));
 assert.ok(!html.includes('Persoonlijke AI-toegangscode'));
 for(const [,js] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Script(js,{filename:'jarvis-inline.js'});
 assert.ok(page.headers.get('Content-Security-Policy').includes('ndecxbsrxspkuxjsbndq.supabase.co'));
-for(const [path,substring] of [['/manifest.webmanifest','JARVIS OMEGA'],['/sw.js','jarvis-personal-v170-omega'],['/icon.svg','<svg']]){
+for(const [path,substring] of [['/manifest.webmanifest','JARVIS OMEGA'],['/sw.js','jarvis-personal-v180-omega'],['/icon.svg','<svg']]){
   const r=await run(path);assert.equal(r.status,200);assert.ok((await r.text()).includes(substring));
 }
 // Both dates must read the right tenant and not hallucinate appointments.
@@ -267,4 +267,63 @@ assert.ok(briefScript.includes("method:'GET'"),'briefing reads with GET');
 assert.ok(!/method:'(POST|PATCH|PUT|DELETE)'/.test(briefScript),'briefing never writes');
 assert.ok(!briefScript.includes('/api/chat'),'briefing does not call AI chat');
 
-console.log('JARVIS v1.7.0 omega-merge smoke tests OK: JWT auth, admin membership, denied access, AI response, invalid inputs, front-end JS syntax, PWA routes.');
+// Hologram 1.8.0: canvas-orb, vier toestanden, geserveerde vorm + harness.
+assert.ok(html.includes('id="holoCanvas"'));
+assert.ok(html.includes('id="holoState"'));
+assert.ok(html.includes('data-holo="rust"'));
+assert.ok(html.includes('prefers-reduced-motion:reduce'));
+assert.ok(html.includes('width:min(210px,62vw)'),'hologram past mobiel binnen scherm');
+const holoFull=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(js=>js.includes('JarvisHologram=Object.freeze'));
+const holoScript=holoFull.slice(holoFull.indexOf('/* JARVIS hologram'));
+assert.ok(holoScript,'hologram script in served page');
+new Script(holoScript,{filename:'jarvis-hologram.js'});
+assert.ok(holoScript.includes('requestAnimationFrame'),'hologram animeert via rAF');
+assert.ok(holoScript.includes('visibilitychange'),'hologram pauzeert bij verborgen tab');
+assert.ok(!holoScript.includes('getUserMedia'),'geen extra microfoontoegang');
+assert.ok(!/fetch\(|XMLHttpRequest/.test(holoScript),'hologram doet geen netwerkcalls');
+// Harness: voer het geserveerde script uit met een minimale DOM-stub en
+// controleer de toestandsovergangen rust -> luisteren -> denken -> spreken.
+{
+  const classes=new Set();
+  const orb={dataset:{},classList:{contains:c=>classes.has(c)},getBoundingClientRect:()=>({width:200,height:200})};
+  const grad={addColorStop(){}};
+  const ctxStub=new Proxy({},{get:(t,k)=>k==='createRadialGradient'?()=>grad:()=>{},set:()=>true});
+  const canvas={width:0,height:0,getContext:()=>ctxStub};
+  const label={textContent:''};
+  const stateEl={textContent:'● AI niet aangemeld'};
+  const els={orb,holoCanvas:canvas,holoState:label,state:stateEl};
+  let rafCb=null,wakeState='uit';
+  const sandbox={
+    document:{hidden:false,getElementById:id=>els[id]||null,addEventListener(){}},
+    window:{devicePixelRatio:1,matchMedia:()=>({matches:false}),addEventListener(){},speechSynthesis:{speaking:false},JarvisWake:{state:()=>wakeState,needsTap:()=>wakeState==='tik'}},
+    performance:{now:()=>1000},
+    requestAnimationFrame:cb=>{rafCb=cb;return 1;},
+    cancelAnimationFrame(){},
+    setInterval:()=>0,
+  };
+  sandbox.window.document=sandbox.document;
+  const vm=await import('node:vm');
+  vm.createContext(sandbox);
+  new vm.Script(holoScript).runInContext(sandbox);
+  const H=sandbox.window.JarvisHologram;
+  assert.ok(H,'JarvisHologram blootgesteld');
+  assert.equal(H.derive({speaking:false,thinking:false,listening:false}),'rust');
+  assert.equal(H.derive({speaking:false,thinking:false,listening:true}),'luisteren');
+  assert.equal(H.derive({speaking:false,thinking:true,listening:true}),'denken');
+  assert.equal(H.derive({speaking:true,thinking:true,listening:true}),'spreken');
+  const step=()=>{const cb=rafCb;rafCb=null;cb(2000);};
+  step();assert.equal(H.state(),'rust');assert.equal(label.textContent,'● Rust');
+  wakeState='actief';step();assert.equal(H.state(),'luisteren');assert.equal(orb.dataset.holo,'luisteren');
+  stateEl.textContent='◌ AI denkt...';step();assert.equal(H.state(),'denken');
+  sandbox.window.speechSynthesis.speaking=true;step();assert.equal(H.state(),'spreken');assert.equal(label.textContent,'◎ Spreken');
+  sandbox.window.speechSynthesis.speaking=false;stateEl.textContent='● AI getest en actief';wakeState='tik';step();assert.equal(H.state(),'rust');assert.equal(label.textContent,'◉ Tik om Hey Jarvis te activeren');wakeState='uit';step();assert.equal(label.textContent,'● Rust');
+}
+
+// Wakeword persistentie + eerlijke grens (1.8.0 aanvulling).
+assert.ok(html.includes("localStorage.getItem('jarvis-wake-pref')"),'wake-voorkeur persistent');
+assert.ok(html.includes('Luisterstand hervatten'),'auto-hervatting bij load');
+assert.ok(html.includes('Tik op het hologram of op Activeer Hey Jarvis'),'tik-staat bij gebaar-eis');
+assert.ok(html.includes('window.JarvisWake=Object.freeze'),'echte luisterstatus blootgesteld');
+assert.ok(html.includes('Op de achtergrond of met vergrendeld scherm kan een webpagina niet luisteren'),'eerlijke achtergrond-grens in UI');
+
+console.log('JARVIS v1.8.0 omega-merge smoke tests OK: JWT auth, admin membership, denied access, AI response, invalid inputs, front-end JS syntax, PWA routes.');
