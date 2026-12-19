@@ -1,0 +1,44 @@
+name: JARVIS Android APK
+
+# Bouwt de fase-1 debug-APK van de JARVIS Android-schil (jarvis-android/).
+# Let op: workflow_dispatch werkt pas als dit bestand op de default branch
+# (main) staat; op een feature-branch triggert de push hieronder de build.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "jarvis-android/**"
+      - ".github/workflows/jarvis-android-apk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jarvis-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jarvis-android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # Geen Gradle wrapper in de repo (binary jar past niet in deze route),
+      # dus Gradle expliciet installeren in een versie die bij AGP 8.7.3 past.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-debug-apk
+          path: jarvis-android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
